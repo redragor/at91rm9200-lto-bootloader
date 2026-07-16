@@ -10,6 +10,10 @@ Release/
 *.mcp
 *.mcp.lok
 
+# ...but these are intentional, tracked deliverables, not build artifacts:
+!prebuilt/*.bin
+!recovery_stub/*.mcp
+
 # OS cruft
 .DS_Store
 Thumbs.db
