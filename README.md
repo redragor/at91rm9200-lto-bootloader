@@ -55,7 +55,8 @@ bootloader, this may be your only path back to a working system.**
 | `jump_to_address.s` | Small generic `JumpToAddress(addr)` helper. |
 | `cstartup_ads_flash.s` | Startup/exception-vector code, **including a from-measurement PLL configuration fix** so the board runs at its real, intended 60MHz clock instead of a slower Boot-ROM default. |
 | `deflate_scan.c` / `deflate_scan.h` | A **standalone, from-scratch DEFLATE (RFC 1951) stream-length scanner** — see below, this is the most broadly reusable part of this project. |
-| `recovery_stub/` | A tiny (6KB) recovery loader, uploaded directly into internal SRAM via the AT91's own built-in ROM Xmodem recovery mode, used to bootstrap a completely blank/corrupted DataFlash back to a working state. Based on Atmel's own "AT91RM9200 Basic ROM Services Bootloader" reference example, adapted for this hardware's real clock speed. See "Unbricking a dead controller card" below. |
+| `recovery_stub/` | Source for a tiny recovery loader, uploaded directly into internal SRAM via the AT91's own built-in ROM Xmodem recovery mode, used to bootstrap a completely blank/corrupted DataFlash back to a working state. Based on Atmel's own "AT91RM9200 Basic ROM Services Bootloader" reference example, adapted for this hardware's real clock speed. See "Unbricking a dead controller card" below. |
+| `prebuilt/` | **Ready-to-flash compiled binaries** — no toolchain required. See "Prebuilt binaries" below. |
 | `vendor/` | Atmel's own AT91RM9200 chip-support headers (register definitions), required to build. Not original work — included with Atmel's own disclaimer intact. See Licensing. |
 
 ## The bugs this fixes (and why they matter beyond this one board)
@@ -127,6 +128,24 @@ and F01. Given the shared platform, this should apply equally to Dell and
 Overland rebadges of the same hardware — if you try it on one, a report
 (or PR updating this section) would help others.
 
+## Prebuilt binaries
+
+If you'd rather not set up the CodeWarrior/ADS toolchain just to try this,
+`prebuilt/` has ready-to-flash compiled binaries:
+
+| File | What it is | Firmware-specific? |
+|---|---|---|
+| `prebuilt/Stage1_Boot.bin` | The main low-level bootloader (this project's `main.c` + friends). | **No** — works with any compatible App/OS firmware file automatically (thanks to the DEFLATE scanner's runtime auto-detection). One binary, no rebuilding when you switch firmware versions. |
+| `prebuilt/Flasher_Stub.bin` | The recovery stub (`recovery_stub/`'s compiled output), for unbricking a card with blank/corrupted DataFlash. | No — this is hardware-level, independent of any App/OS firmware. |
+
+These are exactly what's described in "Using it" and "Unbricking a dead
+controller card" below — `Stage1_Boot.bin` is what you flash via the `bo`
+command (or via the recovery stub, on a blank card), and `Flasher_Stub.bin`
+is what you upload via the AT91's built-in ROM Xmodem recovery mode.
+
+If you build from source yourself, your own compiled output replaces these
+one-for-one — the prebuilt binaries aren't special, just a convenience.
+
 ## Building
 
 This project targets **CodeWarrior for ARM / ADS 1.2** (the toolchain this
@@ -143,8 +162,8 @@ board's original firmware was built with). You'll need:
 `recovery_stub/` is a **separate** CodeWarrior project (its own `.mcp` file
 is included) — it's built independently and only ever runs from internal
 SRAM, so it doesn't need a DataFlash-boot linker setup at all. A pre-built
-binary (`Flasher_Stub.bin`) is included if you just want to use it directly
-without building it yourself.
+binary (`prebuilt/Flasher_Stub.bin`) is included if you just want to use it
+directly without building it yourself.
 
 ## Terminal connection settings
 
@@ -193,9 +212,9 @@ contents), you can trigger it manually:
   characters, which is the ROM's Xmodem receiver signaling it's ready.
 - **As soon as you see the `C` characters, remove the short.**
 
-**2. Upload `recovery_stub/Flasher_Stub.bin` via Xmodem.**
+**2. Upload `prebuilt/Flasher_Stub.bin` via Xmodem.**
 
-With the ROM's Xmodem receiver waiting, send `recovery_stub/Flasher_Stub.bin`
+With the ROM's Xmodem receiver waiting, send `prebuilt/Flasher_Stub.bin`
 using your terminal program's Xmodem file-send feature. This is a tiny
 (~6KB) program that loads directly into internal SRAM and runs immediately
 — it initializes the AT91's ROM-based DataFlash service and gives you a
@@ -203,10 +222,10 @@ fresh Xmodem uploader targeting DataFlash itself.
 
 **3. Upload the real low-level bootloader.**
 
-Once the stub is running, use it to upload a compiled build of this
-project's actual bootloader (`main.c` + friends) into DataFlash. Consult
-`recovery_stub/main.c` for the exact prompt/protocol this stub presents —
-it's a straightforward Xmodem-to-DataFlash transfer.
+Once the stub is running, use it to upload `prebuilt/Stage1_Boot.bin` (or
+a compiled build of this project's own source, if you built it yourself)
+into DataFlash. Consult `recovery_stub/main.c` for the exact prompt/protocol
+this stub presents — it's a straightforward Xmodem-to-DataFlash transfer.
 
 **4. Power-cycle.**
 
