@@ -1,0 +1,15 @@
+# CodeWarrior / ADS build artifacts
+*.o
+*.obj
+*.elf
+*.bin
+*.map
+*.lst
+Debug/
+Release/
+*.mcp
+*.mcp.lok
+
+# OS cruft
+.DS_Store
+Thumbs.db
